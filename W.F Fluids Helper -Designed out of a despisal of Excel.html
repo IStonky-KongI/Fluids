@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Will’s Fluid Thingy - Precision Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root {
+            --bg-color: #f8f9fa; --container-bg: #ffffff; --text-color: #202124; --text-muted: #5f6368;
+            --border-color: #dadce0; --header-color: #1a73e8; --error-color: #d93025; --section-bg: #ffffff;
+            --shadow-base: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+            --shadow-hover: 0 1px 3px 0 rgba(60,64,67,0.3), 0 4px 8px 3px rgba(60,64,67,0.15);
+            --focus-ring: rgba(26, 115, 232, 0.3); --modal-bg: rgba(0,0,0,0.5);
+        }
+        body.dark-mode {
+            --bg-color: #202124; --container-bg: #303134; --text-color: #e8eaed; --text-muted: #9aa0a6;
+            --border-color: #5f6368; --header-color: #8ab4f8; --section-bg: #303134;
+            --shadow-base: 0 1px 2px 0 rgba(0,0,0,0.3), 0 1px 3px 1px rgba(0,0,0,0.15);
+            --shadow-hover: 0 1px 3px 0 rgba(0,0,0,0.3), 0 4px 8px 3px rgba(0,0,0,0.15);
+            --focus-ring: rgba(138, 180, 248, 0.3); --modal-bg: rgba(0,0,0,0.7);
+        }
+        body { font-family: 'Roboto', Arial, sans-serif; margin: 0; padding: 20px; background-color: var(--bg-color); color: var(--text-color); transition: background-color 0.3s ease, color 0.3s ease; }
+        h1 { color: var(--header-color); text-align: center; margin-top: 10px; font-weight: 500; letter-spacing: -0.5px; }
+        .header-controls { display: flex; justify-content: flex-end; align-items: center; margin-bottom: 20px; gap: 20px;}
+        .container { display: flex; flex-wrap: nowrap; gap: 24px; align-items: flex-start; max-width: 1600px; margin: 0 auto; }
+        .controls { flex: 1; min-width: 420px; max-height: 88vh; overflow-y: auto; padding-right: 8px; }
+        .controls::-webkit-scrollbar { width: 6px; }
+        .controls::-webkit-scrollbar-track { background: transparent; }
+        .controls::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        .controls::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+        .graph-container { flex: 2; min-width: 600px; background: var(--container-bg); padding: 24px; border-radius: 12px; box-shadow: var(--shadow-base); display: flex; flex-direction: column; position: sticky; top: 20px; transition: box-shadow 0.3s ease, background-color 0.3s ease; }
+        #plot { width: 100%; height: 550px !important; min-height: 550px !important; max-height: 550px !important; overflow: hidden; flex-shrink: 0; }
+        
+        @media (max-width: 1100px) { .container { flex-wrap: wrap; } .controls { max-height: none; overflow-y: visible; padding-right: 0; } .graph-container { position: static; } }
+        .section-box { background: var(--section-bg); padding: 24px; border-radius: 12px; margin-bottom: 20px; box-shadow: var(--shadow-base); }
+        .section-box h3 { margin-top: 0; color: var(--header-color); position: sticky; top: -24px; background: var(--section-bg); padding: 20px 0 10px 0; z-index: 2; border-bottom: 1px solid var(--border-color); font-weight: 500; }
+        .input-group { margin-bottom: 16px; }
+        label { display: block; font-weight: 500; margin-bottom: 6px; font-size: 0.9em; color: var(--text-color); }
+        input[type="number"], input[type="text"], input[type="file"] { width: 100%; padding: 10px 12px; box-sizing: border-box; background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; font-family: 'Roboto', sans-serif; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+        input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--header-color); box-shadow: 0 0 0 3px var(--focus-ring); }
+        .slider-container { display: flex; align-items: center; gap: 12px; }
+        .slider-container input[type="range"] { flex: 1; cursor: pointer; }
+        .slider-container input[type="number"] { width: 110px; } /* Slightly wider for high precision */
+        input[type="range"] { accent-color: #188038; }
+        body.dark-mode input[type="range"] { accent-color: #81c995; }
+        .checkbox-group { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .checkbox-group input { width: 18px; height: 18px; cursor: pointer; accent-color: var(--header-color); }
+        .checkbox-group label { margin-bottom: 0; cursor: pointer; font-weight: 400;}
+        button { padding: 12px; width: 100%; margin-bottom: 12px; background-color: var(--header-color); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; font-size: 1em; font-family: 'Roboto', sans-serif; box-shadow: 0 1px 2px 0 rgba(0,0,0,0.3); transition: background-color 0.2s, box-shadow 0.2s, transform 0.1s; }
+        button:hover { box-shadow: 0 2px 6px 0 rgba(0,0,0,0.3); filter: brightness(1.1); }
+        button:active { transform: scale(0.98); }
+        .btn-red { background-color: #d93025; }
+        .btn-green { background-color: #188038; }
+        .btn-blue { background-color: #1a73e8; }
+        .btn-outline { background-color: transparent; border: 1px solid var(--border-color); color: var(--text-color); box-shadow: none; width: auto; padding: 10px 20px; margin: 0; }
+        .btn-outline:hover { background-color: var(--bg-color); }
+        body.dark-mode .btn-red { background-color: #f28b82; color: #202124; }
+        body.dark-mode .btn-green { background-color: #81c995; color: #202124; }
+        body.dark-mode .btn-blue { background-color: #8ab4f8; color: #202124; }
+        #errorMessage { color: var(--error-color); font-weight: 500; text-align: center; min-height: 20px; margin-top: 10px; font-size: 0.9em;}
+        .pan-controls { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; padding: 20px; background: var(--bg-color); border-radius: 8px; border: 1px solid var(--border-color); flex-shrink: 0; }
+        .img-control-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .bound-input { width: 60px !important; padding: 6px !important; font-size: 0.8em; text-align: center; }
+        .img-control-row input[type="range"] { flex: 1; cursor: pointer; }
+        .val-input { width: 75px !important; font-weight: bold; }
+        small { color: var(--text-muted); font-size: 0.8em; margin-top: 4px; display: block; }
+        
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: var(--modal-bg); backdrop-filter: blur(3px); animation: fadeIn 0.2s ease-out; }
+        .modal-content { background-color: var(--container-bg); margin: 40px auto; padding: 30px 40px; border-radius: 12px; width: 90%; max-width: 950px; max-height: calc(100vh - 80px); overflow-y: auto; box-shadow: 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12), 0 11px 15px -7px rgba(0,0,0,0.2); position: relative; }
+        .close-btn { color: var(--text-muted); float: right; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 1; }
+        .close-btn:hover { color: var(--text-color); }
+        .modal-content h2 { margin-top: 0; color: var(--header-color); border-bottom: 2px solid var(--border-color); padding-bottom: 10px;}
+        .modal-content h3 { color: var(--text-color); margin-top: 25px;}
+        .code-block { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 8px; font-family: monospace; font-size: 0.9em; white-space: pre-wrap; word-wrap: break-word; overflow-x: auto; margin-top: 10px; border: 1px solid #333;}
+        
+        details { background: var(--bg-color); padding: 12px 16px; border-radius: 8px; margin-top: 15px; border: 1px solid var(--border-color); }
+        summary { font-weight: 500; cursor: pointer; color: var(--header-color); outline: none; }
+        details p, details ul { margin-top: 12px; margin-bottom: 0; font-size: 0.95em; color: var(--text-muted); line-height: 1.5; }
+        .modal-content::-webkit-scrollbar { width: 8px; }
+        .modal-content::-webkit-scrollbar-track { background: transparent; }
+        .modal-content::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+
+        #uselessValue { color: hotpink; font-weight: 600; font-size: 0.9em; visibility: hidden; }
+        #niceOverlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); color: #ffffff; display: none; align-items: center; justify-content: center; z-index: 2000; font-size: 15vw; font-weight: 900; text-transform: lowercase; }
+    </style>
+</head>
+<body class="dark-mode">
+    <div class="header-controls">
+        <button class="btn-outline" onclick="openMathModal()">
+            <svg style="width:18px;height:18px;vertical-align:text-bottom;margin-right:5px;" viewBox="0 0 24 24">
+                <path fill="currentColor" d="M19,3H5C3.89,3 3,3.89 3,5V19C3,20.1 3.9,21 5,21H19C20.1,21 21,20.1 21,19V5C21,3.89 20.1,3 19,3M13.04,18.06L11.39,18.84L9.17,14.07L6.96,18.84L5.3,18.06L7.5,13.33L4.29,13.33L4.29,11.53L7.5,11.53L5.3,6.77L6.96,6L9.17,10.76L11.39,6L13.04,6.77L10.83,11.53L14.04,11.53L14.04,13.33L10.83,13.33L13.04,18.06M19.71,15.68H15.21V13.88H19.71V15.68M19.71,10.18H15.21V8.38H19.71V10.18Z" />
+            </svg>
+            Equations for Dummies
+        </button>
+        <div class="checkbox-group" style="margin-bottom:0;">
+            <input type="checkbox" id="themeToggle" onchange="toggleTheme()">
+            <label id="themeLabel" style="font-weight: 500;">Retinal Burner</label>
+        </div>
+    </div>
+    <h1>Will’s Fluid Thingy</h1>
+    <div class="container">
+        <div class="controls">
+            <div class="section-box">
+                <h3>Piping Parameters</h3>
+                
+                <div class="input-group">
+                    <label>Pipe A: Diameter (m)</label>
+                    <input type="number" id="pipeAD" value="0.0201" step="0.001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pipe A: Fluid Density ρ (kg/m³)</label>
+                    <input type="number" id="pipeADensity" value="999.7" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe A: Dynamic Viscosity μ (Pa·s)</label>
+                    <input type="number" id="pipeAViscosity" value="0.001307" step="0.00001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pipe A: Base K</label>
+                    <input type="number" id="pipeAK" value="9.0" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe A: Length (m)</label>
+                    <input type="number" id="pipeALength" value="7.5" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe A: Roughness ε (m)</label>
+                    <input type="number" id="pipeARoughness" value="0.00000425" step="0.000001" oninput="queueUpdate()">
+                </div>
+                <hr style="border-top: 1px solid var(--border-color); margin: 24px 0;">
+                
+                <div class="input-group">
+                    <label>Pipe B: Diameter (m)</label>
+                    <input type="number" id="pipeBD" value="0.01384" step="0.001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pipe B: Fluid Density ρ (kg/m³)</label>
+                    <input type="number" id="pipeBDensity" value="996" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe B: Dynamic Viscosity μ (Pa·s)</label>
+                    <input type="number" id="pipeBViscosity" value="0.000798" step="0.00001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pipe B: Base K</label>
+                    <input type="number" id="pipeBK" value="15.5204" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe B: Length (m)</label>
+                    <input type="number" id="pipeBLength" value="11.0" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe B: Roughness ε (m)</label>
+                    <input type="number" id="pipeBRoughness" value="0.0000015" step="0.000001" oninput="queueUpdate()">
+                </div>
+                <hr style="border-top: 1px solid var(--border-color); margin: 24px 0;">
+
+                <div class="input-group">
+                    <label>Pipe C: Diameter (m)</label>
+                    <input type="number" id="pipeCD" value="0.0201" step="0.001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pipe C: Fluid Density ρ (kg/m³)</label>
+                    <input type="number" id="pipeCDensity" value="988.1" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe C: Dynamic Viscosity μ (Pa·s)</label>
+                    <input type="number" id="pipeCViscosity" value="0.000547" step="0.00001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pipe C: Base K</label>
+                    <input type="number" id="pipeCK" value="11.8" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe C: Length (m)</label>
+                    <input type="number" id="pipeCLength" value="9.0" step="0.1" oninput="queueUpdate()">
+                    <label style="margin-top:12px;">Pipe C: Roughness ε (m)</label>
+                    <input type="number" id="pipeCRoughness" value="0.00000425" step="0.000001" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label style="color: var(--header-color);">Valve K (Throttling, adds to Pipe C)</label>
+                    <div class="slider-container">
+                        <input type="range" id="valveKSlider" min="0" max="1000" step="0.0001" value="10.0" oninput="syncInput('valveK', 'slider')">
+                        <input type="number" id="valveK" value="10.0" step="0.0001" oninput="syncInput('valveK', 'input')">
+                    </div>
+                </div>
+
+            </div>
+            <div class="section-box">
+                <h3>Curves & Functions</h3>
+                <div class="input-group">
+                    <label>Static Head / Elevation Difference (m)</label>
+                    <input type="number" id="staticHead" value="0" step="0.5" oninput="queueUpdate()">
+                </div>
+                
+                <hr style="border-top: 1px solid var(--border-color); margin: 20px 0;">
+
+                <div class="checkbox-group" style="margin-bottom: 12px;">
+                    <input type="checkbox" id="showPump" checked onchange="queueUpdate()">
+                    <label>Show Pump Curve \( H = A - B(Q_{\text{m}^3\text{/s}})^2 \)</label>
+                </div>
+                <div class="slider-container" style="margin-bottom: 16px;">
+                    <input type="number" id="pumpA" value="50.0" step="1" placeholder="Max Head [A]" oninput="queueUpdate()">
+                    <input type="number" id="pumpB" value="1000.0" step="10" placeholder="Coeff [B]" oninput="queueUpdate()">
+                </div>
+                <div class="input-group">
+                    <label>Pump Peak Efficiency (%)</label>
+                    <input type="number" id="pumpEffPeak" value="82" step="1" oninput="queueUpdate()">
+                    <label style="margin-top: 12px;">Best Efficiency Flow Rate (L/s)</label>
+                    <input type="number" id="pumpEffFlow" value="0.273" step="0.01" oninput="queueUpdate()">
+                </div>
+
+                <div class="checkbox-group" style="margin-bottom: 12px;">
+                    <input type="checkbox" id="showEfficiency" checked onchange="queueUpdate()">
+                    <label>Show Pump Efficiency Curve</label>
+                </div>
+                <div class="checkbox-group" style="margin-bottom: 24px;">
+                    <input type="checkbox" id="showPower" checked onchange="queueUpdate()">
+                    <label>Show Shaft Power Curve</label>
+                </div>
+                
+                <hr style="border-top: 1px solid var(--border-color); margin: 20px 0;">
+
+                <div class="checkbox-group" style="margin-bottom: 12px;">
+                    <input type="checkbox" id="showCustom" checked onchange="queueUpdate()">
+                    <label>Show Custom Curve \( f(x) \)</label>
+                </div>
+                <div class="input-group">
+                    <input type="text" id="customFunc" value="-0.1213*(x*1000)^5 + 0.9152*(x*1000)^4 - 2.4077*(x*1000)^3 + 1.9808*(x*1000)^2 - 0.9251*(x*1000) + 6.758" oninput="queueUpdate()">
+                    <small>Use <span>\( x \)</span> as the flow rate in m³/s (where <span>\( x = \text{L/s} \div 1000 \)</span>).</small>
+                </div>
+
+                <hr style="border-top: 1px solid var(--border-color); margin: 20px 0;">
+
+                <div class="checkbox-group" style="margin-bottom: 12px;">
+                    <input type="checkbox" id="useFixedFriction" checked onchange="queueUpdate()">
+                    <label style="color: var(--header-color); font-weight: bold;">Use Pure Mathematical Quadratic Mode</label>
+                </div>
+                <small style="margin-top: 0; line-height: 1.4;">
+                    Evaluates the friction factor (\( f \)) exactly once at the Target Flow Rate and locks it as a permanent constant. This forces the system curve to behave as a perfect analytical quadratic polynomial (\( H = C_1 + C_2 Q^2 \)). 
+                </small>
+            </div>
+            <div class="section-box">
+                <h3>Precision Auto-Tune Valve K</h3>
+                <div class="input-group">
+                    <label>Target Flow Rate for Intersection (L/s)</label>
+                    <input type="number" id="targetQ" value="0.251" step="0.0001" oninput="queueUpdate()">
+                </div>
+                <button class="btn-red" onclick="autoTune('pump')">Intersect System & Pump Curve</button>
+                <button class="btn-green" onclick="autoTune('custom')">Intersect System & Custom Curve</button>
+                <div id="errorMessage"></div>
+            </div>
+            <div class="section-box">
+                <h3>Graph Background Image</h3>
+                <p style="font-size: 0.9em; margin-top: 0; color: var(--text-muted);">Upload a datasheet, then use sliders to align it to the grid.</p>
+                <div class="input-group">
+                    <input type="file" id="bgImageInput" accept="image/*" onchange="handleImageUpload(event)">
+                </div>
+                <div class="input-group">
+                    <label>Image Transparency</label>
+                    <input type="range" id="imgOpacity" min="0" max="1" step="0.05" value="0.6" oninput="queueUpdate()">
+                </div>
+                <label>X Position</label>
+                <div class="img-control-row">
+                    <input type="number" id="imgXMin" class="bound-input" value="-0.2" oninput="updateBounds('imgX')">
+                    <input type="range" id="imgXSlider" min="-0.2" max="0.5" step="0.001" value="0" oninput="syncInput('imgX', 'slider')">
+                    <input type="number" id="imgXMax" class="bound-input" value="0.5" oninput="updateBounds('imgX')">
+                    <input type="number" id="imgX" class="val-input" value="0" step="0.001" oninput="syncInput('imgX', 'input')">
+                </div>
+                <label>Y Position</label>
+                <div class="img-control-row">
+                    <input type="number" id="imgYMin" class="bound-input" value="-5" oninput="updateBounds('imgY')">
+                    <input type="range" id="imgYSlider" min="-5" max="20" step="0.1" value="0" oninput="syncInput('imgY', 'slider')">
+                    <input type="number" id="imgYMax" class="bound-input" value="20" oninput="updateBounds('imgY')">
+                    <input type="number" id="imgY" class="val-input" value="0" step="0.1" oninput="syncInput('imgY', 'input')">
+                </div>
+                <label>Stretch Width</label>
+                <div class="img-control-row">
+                    <input type="number" id="imgWMin" class="bound-input" value="0.05" oninput="updateBounds('imgW')">
+                    <input type="range" id="imgWSlider" min="0.05" max="1.0" step="0.001" value="0.3" oninput="syncInput('imgW', 'slider')">
+                    <input type="number" id="imgWMax" class="bound-input" value="1.0" oninput="updateBounds('imgW')">
+                    <input type="number" id="imgW" class="val-input" value="0.3" step="0.001" oninput="syncInput('imgW', 'input')">
+                </div>
+                <label>Stretch Height</label>
+                <div class="img-control-row">
+                    <input type="number" id="imgHMin" class="bound-input" value="2" oninput="updateBounds('imgH')">
+                    <input type="range" id="imgHSlider" min="2" max="50" step="0.5" value="10" oninput="syncInput('imgH', 'slider')">
+                    <input type="number" id="imgHMax" class="bound-input" value="50" oninput="updateBounds('imgH')">
+                    <input type="number" id="imgH" class="val-input" value="10" step="0.5" oninput="syncInput('imgH', 'input')">
+                </div>
+            </div>
+            <div class="section-box">
+                <h3>Export Data (ya nerd!)</h3>
+                <p style="font-size: 0.9em; margin-top: 0; color: var(--text-muted);">Download the current graph curves as an Excel file (.xlsx).</p>
+                <button class="btn-blue" onclick="exportToExcel()">Export Data (ya nerd!)</button>
+            </div>
+        </div>
+        <div class="graph-container">
+            <div id="plot"></div>
+            <div class="pan-controls">
+                <label>Graph Panning (Scroll Left/Right)</label>
+                <input type="range" id="panX" min="-0.2" max="1.0" step="0.01" value="0" oninput="onSliderPanZoom()">
+                <label>Graph Panning (Scroll Up/Down)</label>
+                <input type="range" id="panY" min="-2" max="20" step="0.1" value="0" oninput="onSliderPanZoom()">
+                <label>Graph Zoom (Slide right to Zoom In)</label>
+                <!-- Base scale set so zoomLevel 1 = [0, 0.4] X and [0, 8] Y -->
+                <input type="range" id="zoomLevel" min="0.1" max="5" step="0.01" value="1" oninput="onSliderPanZoom()">
+
+                <label>Useless Slider <span id="uselessValue"></span></label>
+                <input type="range" id="uselessSlider" min="0" max="100" step="1" value="0">
+            </div>
+        </div>
+    </div>
+    
+    <div id="mathModal" class="modal" onclick="if(event.target == this) closeMathModal()">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeMathModal()">&times;</span>
+            <h2>Analytical Derivations & System Proofs</h2>
+            <div id="mathDynamicContent"></div>
+        </div>
+    </div>
+
+    <div id="niceOverlay">nice</div>
+
+    <script>
+        const g = 9.81;
+        let uploadedImageUrl = null;
+        let plotData = [];
+        let plotLayout = {};
+
+        function toggleTheme() {
+            document.body.classList.toggle('dark-mode');
+            document.getElementById('themeLabel').innerText = "Retinal Burner";
+            queueUpdate();
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    uploadedImageUrl = e.target.result;
+                    queueUpdate();
+                };
+                reader.readAsDataURL(file);
+            } else {
+                uploadedImageUrl = null;
+                queueUpdate();
+            }
+        }
+
+        function syncInput(baseId, source) {
+            const slider = document.getElementById(baseId + 'Slider');
+            const input = document.getElementById(baseId);
+            if (source === 'slider') {
+                input.value = slider.value;
+            } else {
+                slider.value = input.value;
+            }
+            queueUpdate();
+            if (baseId === 'valveK') {
+                document.getElementById('errorMessage').innerText = "";
+            }
+        }
+
+        function updateBounds(baseId) {
+            const minInput = document.getElementById(baseId + 'Min').value;
+            const maxInput = document.getElementById(baseId + 'Max').value;
+            const slider = document.getElementById(baseId + 'Slider');
+            slider.min = minInput;
+            slider.max = maxInput;
+        }
+
+        function openMathModal() {
+            updateMathContent();
+            document.getElementById('mathModal').style.display = 'block';
+        }
+
+        function closeMathModal() {
+            document.getElementById('mathModal').style.display = 'none';
+        }
+
+        function calculateArea(D) { return Math.PI * D * D / 4; }
+        function calculateVelocity(Q, D) { return Q / calculateArea(D); }
+        function calculateReynolds(Q, D, density, viscosity) {
+            if (Q <= 0) return 0;
+            return (density * calculateVelocity(Q, D) * D) / viscosity;
+        }
+
+        function calculateFrictionFactor(Re, roughness, D) {
+            if (Re <= 0) return 0;
+            if (Re < 2300) return 64 / Re;
+            return 0.25 / Math.pow(Math.log10((roughness / (3.7 * D)) + (5.74 / Math.pow(Re, 0.9))), 2);
+        }
+
+        function calculatePipeHeadLoss(pipe, Q, fixedF = null) {
+            if (Q <= 0) return 0;
+            const velocity = calculateVelocity(Q, pipe.D);
+            const frictionFactor = (fixedF !== null) ? fixedF : calculateFrictionFactor(calculateReynolds(Q, pipe.D, pipe.density, pipe.viscosity), pipe.roughness, pipe.D);
+            return (frictionFactor * (pipe.L / pipe.D) + pipe.K) * ((velocity * velocity) / (2 * g));
+        }
+
+        function buildPipeObjects() {
+            return [
+                {
+                    name: 'A',
+                    D: parseFloat(document.getElementById('pipeAD').value),
+                    L: parseFloat(document.getElementById('pipeALength').value),
+                    roughness: parseFloat(document.getElementById('pipeARoughness').value),
+                    K: parseFloat(document.getElementById('pipeAK').value),
+                    density: parseFloat(document.getElementById('pipeADensity').value),
+                    viscosity: parseFloat(document.getElementById('pipeAViscosity').value)
+                },
+                {
+                    name: 'B',
+                    D: parseFloat(document.getElementById('pipeBD').value),
+                    L: parseFloat(document.getElementById('pipeBLength').value),
+                    roughness: parseFloat(document.getElementById('pipeBRoughness').value),
+                    K: parseFloat(document.getElementById('pipeBK').value),
+                    density: parseFloat(document.getElementById('pipeBDensity').value),
+                    viscosity: parseFloat(document.getElementById('pipeBViscosity').value)
+                },
+                {
+                    name: 'C',
+                    D: parseFloat(document.getElementById('pipeCD').value),
+                    L: parseFloat(document.getElementById('pipeCLength').value),
+                    roughness: parseFloat(document.getElementById('pipeCRoughness').value),
+                    K: parseFloat(document.getElementById('pipeCK').value) + parseFloat(document.getElementById('valveK').value),
+                    baseK: parseFloat(document.getElementById('pipeCK').value),
+                    valveK: parseFloat(document.getElementById('valveK').value),
+                    density: parseFloat(document.getElementById('pipeCDensity').value),
+                    viscosity: parseFloat(document.getElementById('pipeCViscosity').value)
+                }
+            ];
+        }
+
+        function getFixedFrictionFactors() {
+            const targetQ_Lps = parseFloat(document.getElementById('targetQ').value);
+            const targetQ_m3s = (isNaN(targetQ_Lps) || targetQ_Lps <= 0) ? 0.000251 : targetQ_Lps / 1000;
+            return buildPipeObjects().map(pipe => calculateFrictionFactor(calculateReynolds(targetQ_m3s, pipe.D, pipe.density, pipe.viscosity), pipe.roughness, pipe.D));
+        }
+
+        function calculateSystemHead(Q, pipes, staticHead, fixedFs = null) {
+            let totalEqHead = staticHead;
+            const refDensity = pipes[2].density; // Normalized to Pipe C
+            for (let i = 0; i < pipes.length; i++) {
+                totalEqHead += calculatePipeHeadLoss(pipes[i], Q, fixedFs ? fixedFs[i] : null) * (pipes[i].density / refDensity);
+            }
+            return totalEqHead;
+        }
+
+        function updateMathContent() {
+            const pipes = buildPipeObjects();
+            const targetQ_Lps = parseFloat(document.getElementById('targetQ').value);
+            const targetQ = targetQ_Lps / 1000;
+            const staticHead = parseFloat(document.getElementById('staticHead').value);
+            
+            const pipeA = pipes[0], pipeB = pipes[1], pipeC = pipes[2];
+            const A_A_val = Math.PI * Math.pow(pipeA.D, 2) / 4, A_B_val = Math.PI * Math.pow(pipeB.D, 2) / 4, A_C_val = Math.PI * Math.pow(pipeC.D, 2) / 4;
+            let v_A = targetQ / A_A_val, v_B = targetQ / A_B_val, v_C = targetQ / A_C_val;
+            let Re_A = calculateReynolds(targetQ, pipeA.D, pipeA.density, pipeA.viscosity), Re_B = calculateReynolds(targetQ, pipeB.D, pipeB.density, pipeB.viscosity), Re_C = calculateReynolds(targetQ, pipeC.D, pipeC.density, pipeC.viscosity);
+            
+            const useFixedFriction = document.getElementById('useFixedFriction').checked;
+            let f_A, f_B, f_C;
+            if (useFixedFriction) {
+                const fixedFs = getFixedFrictionFactors();
+                f_A = fixedFs[0]; f_B = fixedFs[1]; f_C = fixedFs[2];
+            } else {
+                f_A = calculateFrictionFactor(Re_A, pipeA.roughness, pipeA.D); f_B = calculateFrictionFactor(Re_B, pipeB.roughness, pipeB.D); f_C = calculateFrictionFactor(Re_C, pipeC.roughness, pipeC.D);
+            }
+
+            const h_local_A = calculatePipeHeadLoss(pipeA, targetQ, useFixedFriction ? f_A : null);
+            const h_local_B = calculatePipeHeadLoss(pipeB, targetQ, useFixedFriction ? f_B : null);
+            const h_local_C = calculatePipeHeadLoss(pipeC, targetQ, useFixedFriction ? f_C : null);
+
+            const refDensity = pipeC.density;
+            const eq_h_A = h_local_A * (pipeA.density / refDensity);
+            const eq_h_B = h_local_B * (pipeB.density / refDensity);
+            const eq_h_C = h_local_C * (pipeC.density / refDensity);
+            const H_sys_target = staticHead + eq_h_A + eq_h_B + eq_h_C;
+
+            // Generate Wolfram Alpha String natively to absolute JS precision
+            let wolframString = `H(Q) = ${staticHead}`;
+            if (staticHead === 0) wolframString = `H(Q) = `;
+            else wolframString += ` + `;
+            
+            const wRatioA = pipeA.density / refDensity;
+            const wRatioB = pipeB.density / refDensity;
+            const wRatioC = pipeC.density / refDensity;
+            
+            wolframString += `(${pipeA.density}/${refDensity})*(f_A*${pipeA.L}/${pipeA.D}+${pipeA.K})*(Q/1000/${A_A_val})^2/19.62 + `;
+            wolframString += `(${pipeB.density}/${refDensity})*(f_B*${pipeB.L}/${pipeB.D}+${pipeB.K})*(Q/1000/${A_B_val})^2/19.62 + `;
+            
+            // For C, expand K into Base + K_V so K_V remains an isolated variable for users playing in Wolfram
+            if (wRatioC === 1) {
+                wolframString += `(f_C*${pipeC.L}/${pipeC.D}+${pipeC.baseK}+K_V)*(Q/1000/${A_C_val})^2/19.62`;
+            } else {
+                wolframString += `(${pipeC.density}/${refDensity})*(f_C*${pipeC.L}/${pipeC.D}+${pipeC.baseK}+K_V)*(Q/1000/${A_C_val})^2/19.62`;
+            }
+
+            const html = `
+<h3>1. Volumetric Flow Rate Conservation</h3>
+<p>The computational continuum mandates standardized SI unit evaluation (m³/s). Therefore, the localized analytical flow rate in Liters per second (L/s) is scaled strictly prior to numerical processing:</p>
+<p>\\[ Q = ${targetQ_Lps} \\; \\text{L/s} = \\dfrac{${targetQ_Lps}}{1000} = ${targetQ.toFixed(8)} \\; \\text{m}^3\\text{/s} \\]</p>
+<hr>
+
+<h3>2. Cross-Sectional Geometry & Bulk Velocity</h3>
+<p>Under steady, incompressible conditions, the principle of continuity dictates that the volumetric flow rate \\( Q \\) remains perfectly conserved across all system boundaries: \\( Q_A = Q_B = Q_C = Q \\).</p>
+<p>Segment A: \\( A_A = \\dfrac{\\pi (${pipeA.D})^2}{4} = ${A_A_val.toFixed(10)} \\;\\text{m}^2 \\implies v_A = \\dfrac{Q}{A_A} = ${v_A.toFixed(8)} \\;\\text{m/s} \\)</p>
+<p>Segment B: \\( A_B = \\dfrac{\\pi (${pipeB.D})^2}{4} = ${A_B_val.toFixed(10)} \\;\\text{m}^2 \\implies v_B = \\dfrac{Q}{A_B} = ${v_B.toFixed(8)} \\;\\text{m/s} \\)</p>
+<p>Segment C: \\( A_C = \\dfrac{\\pi (${pipeC.D})^2}{4} = ${A_C_val.toFixed(10)} \\;\\text{m}^2 \\implies v_C = \\dfrac{Q}{A_C} = ${v_C.toFixed(8)} \\;\\text{m/s} \\)</p>
+<details>
+    <summary>Theoretical Proof</summary>
+    <p>The internal cross-sectional geometry rigorously constrains the localized bulk fluid velocity. Inverse proportionality implies that geometric constriction induces velocity acceleration, dictating an exponential amplification of kinetic energy dissipation via viscous wall shear.</p>
+</details>
+<hr>
+
+<h3>3. Flow Regime & Dissipation Function (Friction Factor)</h3>
+<p>Kinematic fluid profiles (density \\( \\rho \\) and dynamic viscosity \\( \\mu \\)) uniquely isolate the turbulence state of each independent control volume:</p>
+<p>Reynolds Number Isolation: \\( Re = \\dfrac{\\rho v D}{\\mu} \\)</p>
+<p>\\[ Re_A = \\dfrac{${pipeA.density} \\cdot ${v_A.toFixed(6)} \\cdot ${pipeA.D}}{${pipeA.viscosity}} = ${Re_A.toFixed(2)} \\]</p>
+<p>\\[ Re_B = \\dfrac{${pipeB.density} \\cdot ${v_B.toFixed(6)} \\cdot ${pipeB.D}}{${pipeB.viscosity}} = ${Re_B.toFixed(2)} \\]</p>
+<p>\\[ Re_C = \\dfrac{${pipeC.density} \\cdot ${v_C.toFixed(6)} \\cdot ${pipeC.D}}{${pipeC.viscosity}} = ${Re_C.toFixed(2)} \\]</p>
+
+${useFixedFriction ? 
+`<p style="color: var(--header-color); font-weight: bold;">[Pure Mathematical Quadratic Mode Active]</p><p>By analytical mandate, the Darcy friction factor \\( f \\) has been evaluated specifically at the target boundary condition (\\( Q = ${targetQ_Lps} \\text{ L/s} \\)) and rigidly locked as an absolute constant across the spatial domain, manifesting a flawless quadratic relationship without dynamic turbulence derivation.</p>` : 
+`<p style="color: var(--text-muted);">[Dynamic Iterative Mode Active]</p><p>The mathematical model continuously recalculates the Darcy friction factor \\( f \\) as a fluid dynamic response to shifting Reynolds properties, acknowledging the non-linear curvature of turbulent transitional physics.</p>`}
+
+<p>\\[ f = \\dfrac{0.25}{\\left[\\log_{10}\\left(\\dfrac{\\varepsilon}{3.7D} + \\dfrac{5.74}{Re^{0.9}}\\right)\\right]^2} \\]</p>
+<p>\\[ f_A = ${f_A.toFixed(10)}, \\quad f_B = ${f_B.toFixed(10)}, \\quad f_C = ${f_C.toFixed(10)} \\]</p>
+<hr>
+
+<h3>4. Fluid Mechanical Head Dissipation</h3>
+<p>Continuous internal wall shear (Major) and localized geometric perturbation constraints (Minor) interact via the expanded Darcy-Weisbach form:</p>
+<p>\\[ h_{\\text{local}} = \\left( f \\dfrac{L}{D} + K \\right) \\dfrac{v^2}{2g} \\]</p>
+<p><strong>Resolved Dissipation Extents (in independent fluid head equivalents):</strong></p>
+<p>\\[ h_{\\text{local},A} = ${h_local_A.toFixed(8)} \\;\\text{m} \\]</p>
+<p>\\[ h_{\\text{local},B} = ${h_local_B.toFixed(8)} \\;\\text{m} \\]</p>
+<p>\\[ h_{\\text{local},C} = ${h_local_C.toFixed(8)} \\;\\text{m} \\quad \\text{(Includes throttled } K_V \\text{ parameter)} \\]</p>
+<hr>
+
+<h3>5. Isentropic Density Normalization & Superposition</h3>
+<p>System characterization demands a unified density reference coordinate to ensure thermodynamic energy conservation parity against a singular prime mover (pump). Hence, all distributed energy losses are gravitationally normalized to the fluid density of Pipe C (\\( \\rho_C \\)):</p>
+
+<p>\\[ H_{\\text{eq}} = h_{\\text{local}} \\times \\left( \\dfrac{\\rho_{\\text{local}}}{\\rho_C} \\right) \\]</p>
+
+<p>\\[ H_{\\text{eq},A} = ${h_local_A.toFixed(6)} \\times \\left( \\dfrac{${pipeA.density}}{${pipeC.density}} \\right) = ${eq_h_A.toFixed(8)} \\;\\text{m} \\]</p>
+<p>\\[ H_{\\text{eq},B} = ${h_local_B.toFixed(6)} \\times \\left( \\dfrac{${pipeB.density}}{${pipeC.density}} \\right) = ${eq_h_B.toFixed(8)} \\;\\text{m} \\]</p>
+<p>\\[ H_{\\text{eq},C} = ${h_local_C.toFixed(6)} \\times \\left( \\dfrac{${pipeC.density}}{${pipeC.density}} \\right) = ${eq_h_C.toFixed(8)} \\;\\text{m} \\]</p>
+
+<p><strong>Absolute System Superposition:</strong></p>
+<p>\\[ H_{\\text{sys}} = H_{\\text{static}} + \\sum H_{\\text{eq},i} \\]</p>
+<p>\\[ H_{\\text{sys}} = ${staticHead.toFixed(6)} + ${eq_h_A.toFixed(6)} + ${eq_h_B.toFixed(6)} + ${eq_h_C.toFixed(6)} = ${H_sys_target.toFixed(8)} \\;\\text{m} \\]</p>
+<hr>
+
+<h3>6. External Validation (Wolfram Alpha Format)</h3>
+<p>To explicitly verify the mathematical integrity of the system outside of this engine, the entire fluid mechanical state generated by your current interface settings (in the Fixed Friction formulation) condenses analytically to the following unrounded formula:</p>
+<div class="code-block">${wolframString}</div>
+<p style="margin-top: 10px; font-size: 0.9em; color: var(--text-muted);"><em>Substitute \( f_A, f_B, f_C \) with the values derived in Step 3 to execute absolute root finding for \( K_V \).</em></p>
+<hr>
+
+<h3>7. Algorithmic Root Isolation (Valve K)</h3>
+<p>When evaluated strictly within the dynamic transition regime, the implicitly nested dimensionality of \\( Q \\) within the logarithmic friction state strictly prohibits closed-form algebraic isolation.</p>
+<p>Consequently, resolution is mandated via algorithmic derivation. The processor initiates an absolute bounding boundary condition \\( (K_V \\in [0, 100000]) \\) and recursively executes a high-precision bisection constraint until intersection variance condenses below an absolute tolerance limits of \\( \\pm 1 \\times 10^{-12} \\) meters.</p>
+`;
+            document.getElementById('mathDynamicContent').innerHTML = html;
+            if (window.MathJax) MathJax.typesetPromise([document.getElementById('mathDynamicContent')]);
+        }
+
+        function calculatePumpEfficiency(Q_m3s) {
+            const peakEff = parseFloat(document.getElementById('pumpEffPeak').value) / 100;
+            const bepFlow_Lps = parseFloat(document.getElementById('pumpEffFlow').value);
+            const bepFlow = bepFlow_Lps / 1000;
+            const width = Math.max(0.0001, bepFlow * 0.8);
+            return Math.max(0.05, peakEff * Math.exp(-Math.pow(Q_m3s - bepFlow, 2) / (2 * width * width)));
+        }
+
+        function calculateShaftPower(Q_m3s, H, density) {
+            return (density * g * Q_m3s * H) / calculatePumpEfficiency(Q_m3s);
+        }
+
+        function autoTune(targetCurve) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.innerText = "";
+            const targetQ_Lps = parseFloat(document.getElementById('targetQ').value);
+            if (targetQ_Lps <= 0) { errorDiv.innerText = "Error: Flow rate must be > 0."; return; }
+            const targetQ_m3s = targetQ_Lps / 1000;
+
+            const staticHead = parseFloat(document.getElementById('staticHead').value);
+            const K_C = parseFloat(document.getElementById('pipeCK').value);
+            const useFixedFriction = document.getElementById('useFixedFriction').checked;
+            const fixedFs = useFixedFriction ? getFixedFrictionFactors() : null;
+            
+            let targetHead = 0;
+            try {
+                if (targetCurve === 'pump') {
+                    const pumpA = parseFloat(document.getElementById('pumpA').value);
+                    const pumpB = parseFloat(document.getElementById('pumpB').value);
+                    targetHead = pumpA - pumpB * Math.pow(targetQ_m3s, 2);
+                } else if (targetCurve === 'custom') {
+                    const customStr = document.getElementById('customFunc').value;
+                    targetHead = math.evaluate(customStr, { x: targetQ_m3s });
+                }
+
+                if (targetHead < 0) { errorDiv.innerText = `Error: The curve drops below 0 at this flow rate.`; return; }
+
+                let basePipes = buildPipeObjects();
+                basePipes[2].K = K_C; 
+                const baseSysHead = calculateSystemHead(targetQ_m3s, basePipes, staticHead, fixedFs);
+                if (baseSysHead > targetHead) { errorDiv.innerText = "Error: System resistance is already too high even with Valve K = 0."; return; }
+
+                let kLow = 0, kHigh = 100000, kMid, iterations = 0;
+                // Expanded bounds and hyper-tightened tolerance for mathematically pure solving
+                while ((kHigh - kLow) > 1e-12 && iterations < 10000) {
+                    kMid = (kLow + kHigh) / 2;
+                    let testPipes = buildPipeObjects();
+                    testPipes[2].K = K_C + kMid;
+                    let currentHead = calculateSystemHead(targetQ_m3s, testPipes, staticHead, fixedFs);
+                    if (currentHead < targetHead) kLow = kMid;
+                    else kHigh = kMid;
+                    iterations++;
+                }
+
+                document.getElementById('valveK').value = kMid.toFixed(8);
+                const slider = document.getElementById('valveKSlider');
+                if(kMid > parseFloat(slider.max)) slider.max = Math.ceil(kMid * 1.2);
+                slider.value = kMid.toFixed(8);
+                queueUpdate();
+                
+            } catch (err) { errorDiv.innerText = "Error: Invalid math function."; }
+        }
+
+        function findIntersectionLine(x1, y1a, y1b, x2, y2a, y2b) {
+            if ((y1a - y1b) * (y2a - y2b) <= 0) {
+                const t = (y1b - y1a) / ((y2a - y1a) - (y2b - y1b));
+                return { x: x1 + t * (x2 - x1), y: y1a + t * (y2a - y1a) };
+            } return null;
+        }
+
+        function exportToExcel() {
+            const pipes = buildPipeObjects();
+            const staticHead = parseFloat(document.getElementById('staticHead').value);
+            const showPump = document.getElementById('showPump').checked;
+            const pumpA = parseFloat(document.getElementById('pumpA').value);
+            const pumpB = parseFloat(document.getElementById('pumpB').value);
+            const showCustom = document.getElementById('showCustom').checked;
+            const customFunc = document.getElementById('customFunc').value;
+            const useFixedFriction = document.getElementById('useFixedFriction').checked;
+            const fixedFs = useFixedFriction ? getFixedFrictionFactors() : null;
+
+            const plotElement = document.getElementById('plot');
+            let xMax = 0.4, xRangeLen = 0.4;
+            if (plotElement.layout && plotElement.layout.xaxis && plotElement.layout.xaxis.range) {
+                xMax = plotElement.layout.xaxis.range[1]; xRangeLen = xMax - plotElement.layout.xaxis.range[0];
+            }
+
+            const maxCalcQ_Lps = Math.max(xMax + 0.1, 0.5);
+            const qStep = Math.min(0.001, xRangeLen / 100);
+
+            let exportData = [];
+            for (let Q_Lps = 0; Q_Lps <= maxCalcQ_Lps; Q_Lps += qStep) {
+                let Q_m3s = Q_Lps / 1000;
+                let row = { "Flow Rate Q (L/s)": Number(Q_Lps.toFixed(8)) };
+                row["System Head (m)"] = Number(calculateSystemHead(Q_m3s, pipes, staticHead, fixedFs).toFixed(8));
+
+                if (showPump) {
+                    let h = pumpA - pumpB * Math.pow(Q_m3s, 2);
+                    row["Pump Curve Head (m)"] = h < 0 ? 0 : Number(h.toFixed(8));
+                }
+                if (showCustom) {
+                    try { row["Custom Curve Head (m)"] = Math.max(0, Number(math.evaluate(customFunc, { x: Q_m3s }).toFixed(8))); } catch { row["Custom Curve Head (m)"] = null; }
+                }
+                exportData.push(row);
+            }
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Hydraulic System Curves");
+            XLSX.writeFile(wb, "William_Forsyth_Fluid_Data.xlsx");
+        }
+
+        let updateTimeout;
+        let forceSliderZoom = false;
+
+        function onSliderPanZoom() { forceSliderZoom = true; renderFrame(); }
+        function queueUpdate() { clearTimeout(updateTimeout); updateTimeout = setTimeout(renderFrame, 15); }
+        
+        // requestAnimationFrame wrapper to prevent main thread blocking while sliding
+        function renderFrame() { requestAnimationFrame(updatePlot); }
+
+        function updatePlot() {
+            const isDark = document.body.classList.contains('dark-mode');
+            const textColor = isDark ? '#e8eaed' : '#202124';
+            const gridColor = isDark ? '#5f6368' : '#dadce0';
+            const bgColor = isDark ? '#303134' : '#ffffff';
+            const pumpColor = isDark ? '#f28b82' : '#d93025';
+            const sysColor = isDark ? '#8ab4f8' : '#1a73e8';
+            const customColor = isDark ? '#81c995' : '#188038';
+            const effColor = isDark ? '#ce93d8' : '#9c27b0';
+            const pwrColor = isDark ? '#ffb74d' : '#f57c00';
+
+            const pipes = buildPipeObjects();
+            const staticHead = parseFloat(document.getElementById('staticHead').value);
+            const refDensity = pipes[2].density; 
+            
+            const showPump = document.getElementById('showPump').checked;
+            const pumpA = parseFloat(document.getElementById('pumpA').value);
+            const pumpB = parseFloat(document.getElementById('pumpB').value);
+            const showCustom = document.getElementById('showCustom').checked;
+            const customFunc = document.getElementById('customFunc').value;
+            const showEfficiency = document.getElementById('showEfficiency').checked;
+            const showPower = document.getElementById('showPower').checked;
+            const useFixedFriction = document.getElementById('useFixedFriction').checked;
+            const fixedFs = useFixedFriction ? getFixedFrictionFactors() : null;
+
+            const plotElement = document.getElementById('plot');
+            let xRange, yRange;
+
+            if (plotElement.layout && plotElement.layout.xaxis && !forceSliderZoom) {
+                xRange = plotElement.layout.xaxis.range; yRange = plotElement.layout.yaxis.range;
+            } else {
+                const panX = parseFloat(document.getElementById('panX').value);
+                const panY = parseFloat(document.getElementById('panY').value);
+                const zoom = parseFloat(document.getElementById('zoomLevel').value);
+                // Based on zoom = 1 -> [0, 0.4] and [0, 8]
+                xRange = [panX, panX + (0.4 / zoom)]; 
+                yRange = [panY, panY + (8 / zoom)]; 
+                forceSliderZoom = false; 
+            }
+
+            const qValues = [], sysHead = [], pumpHead = [], customHead = [], efficiencyValues = [], shaftPowerValues = [];
+            
+            // Dynamic resolution scaling logic to keep plot extremely responsive during zoom panning
+            const xRangeLength = xRange[1] - xRange[0];
+            const maxCalcQ_Lps = Math.max(xRange[1] + (xRangeLength * 0.2), 0.5);
+            // Cap points at ~400 for 60fps rendering, fully enough for an unnoticeably perfect bezier curve 
+            const qStep = Math.max(0.0001, (xRange[1] - xRange[0]) / 400); 
+
+            let shapes = [], annotations = [];
+
+            for (let Q_Lps = 0; Q_Lps <= maxCalcQ_Lps; Q_Lps += qStep) {
+                let Q_m3s = Q_Lps / 1000;
+                qValues.push(Q_Lps);
+                let currentSys = calculateSystemHead(Q_m3s, pipes, staticHead, fixedFs);
+                sysHead.push(currentSys);
+
+                let currentPump = null;
+                if (showPump) {
+                    let h = pumpA - pumpB * Math.pow(Q_m3s, 2);
+                    currentPump = h < 0 ? 0 : h;
+                    pumpHead.push(currentPump);
+                }
+
+                let currentCustom = null;
+                if (showCustom) {
+                    try { let h = math.evaluate(customFunc, { x: Q_m3s }); currentCustom = h < 0 ? 0 : h; customHead.push(currentCustom); } catch { customHead.push(null); }
+                }
+
+                if (showEfficiency || showPower) {
+                    const efficiency = calculatePumpEfficiency(Q_m3s);
+                    if (showEfficiency) efficiencyValues.push(efficiency * 100);
+                    if (showPower) shaftPowerValues.push((currentPump !== null && currentPump > 0) ? calculateShaftPower(Q_m3s, currentPump, refDensity) / 1000 : null);
+                }
+
+                let i = qValues.length - 1;
+                if (i > 0) {
+                    if (showPump && currentPump !== null && pumpHead[i - 1] !== null) {
+                        let int = findIntersectionLine(qValues[i - 1], sysHead[i - 1], pumpHead[i - 1], qValues[i], currentSys, currentPump);
+                        if (int && int.y > 0.1) addIntersectionMarker(int, shapes, annotations, pumpColor, 'Pump');
+                    }
+                    if (showCustom && currentCustom !== null && customHead[i - 1] !== null) {
+                        let int = findIntersectionLine(qValues[i - 1], sysHead[i - 1], customHead[i - 1], qValues[i], currentSys, currentCustom);
+                        if (int && int.y > 0.1) addIntersectionMarker(int, shapes, annotations, customColor, 'Custom');
+                    }
+                }
+            }
+
+            function addIntersectionMarker(int, shapesArray, annArray, color, name) {
+                shapesArray.push({ type: 'line', x0: int.x, y0: 0, x1: int.x, y1: int.y, line: { color: color, width: 2, dash: 'dot' }});
+                shapesArray.push({ type: 'line', x0: 0, y0: int.y, x1: int.x, y1: int.y, line: { color: color, width: 2, dash: 'dot' }});
+                annArray.push({ x: int.x, y: int.y, text: `${name} Op Point<br>Q: ${int.x.toFixed(4)} L/s<br>H: ${int.y.toFixed(4)} m`, showarrow: true, arrowhead: 2, ax: 50, ay: -40, bgcolor: bgColor, bordercolor: color, font: { color: textColor, family: 'Roboto' }});
+            }
+
+            plotData = [];
+            plotData.push({ x: qValues, y: sysHead, mode: 'lines', name: 'System Curve', line: { color: sysColor, width: 3 } });
+            if (showPump) plotData.push({ x: qValues, y: pumpHead, mode: 'lines', name: 'Pump Curve', line: { color: pumpColor, width: 3 } });
+            if (showCustom) plotData.push({ x: qValues, y: customHead, mode: 'lines', name: 'Custom Curve', line: { color: customColor, width: 3, dash: 'dash' } });
+            if (showEfficiency) plotData.push({ x: qValues, y: efficiencyValues, yaxis: 'y2', mode: 'lines', name: 'Pump Efficiency (%)', line: { color: effColor, dash: 'dot', width: 2 } });
+            if (showPower) plotData.push({ x: qValues, y: shaftPowerValues, yaxis: 'y3', mode: 'lines', name: 'Shaft Power (kW)', line: { color: pwrColor, dash: 'dashdot', width: 2 } });
+
+            let layoutImages = [];
+            if (uploadedImageUrl) {
+                layoutImages.push({ source: uploadedImageUrl, xref: "x", yref: "y", x: document.getElementById('imgX').value, y: document.getElementById('imgY').value, sizex: document.getElementById('imgW').value, sizey: document.getElementById('imgH').value, sizing: "stretch", opacity: document.getElementById('imgOpacity').value, layer: "below", xanchor: "left", yanchor: "bottom" });
+            }
+
+            const xDomainEnd = (showEfficiency && showPower) ? 0.8 : (showEfficiency || showPower) ? 0.9 : 1;
+
+            plotLayout = {
+                title: { text: 'Head over Flow Rate', font: { color: textColor, family: 'Roboto', size: 20 } }, plot_bgcolor: bgColor, paper_bgcolor: bgColor, images: layoutImages, shapes: shapes, annotations: annotations,
+                xaxis: { title: { text: 'Flow Rate Q (L/s)', font: { family: 'Roboto' } }, color: textColor, gridcolor: gridColor, range: xRange, zerolinecolor: gridColor, domain: [0, xDomainEnd] },
+                yaxis: { title: { text: 'Head (m)', font: { family: 'Roboto' } }, color: textColor, gridcolor: gridColor, range: yRange, zerolinecolor: gridColor },
+                hovermode: 'x unified', showlegend: true, legend: { font: { color: textColor, family: 'Roboto' }, bgcolor: bgColor, bordercolor: gridColor, borderwidth: 1 }, margin: { l: 60, r: 30, t: 50, b: 50 }
+            };
+
+            if (showEfficiency) plotLayout.yaxis2 = { title: 'Efficiency (%)', overlaying: 'y', side: 'right', position: xDomainEnd, anchor: 'free', range: [0, 100], color: effColor, gridcolor: 'rgba(0,0,0,0)' };
+            if (showPower) plotLayout.yaxis3 = { title: 'Power (kW)', overlaying: 'y', side: 'right', position: showEfficiency ? xDomainEnd + 0.1 : xDomainEnd, anchor: 'free', color: pwrColor, gridcolor: 'rgba(0,0,0,0)' };
+
+            Plotly.react('plot', plotData, plotLayout, { responsive: true, displaylogo: false });
+
+            if (document.getElementById('mathModal').style.display === 'block') updateMathContent();
+        }
+
+        let uselessTimer = null; let niceTimeout = null;
+        document.addEventListener('DOMContentLoaded', () => {
+            const slider = document.getElementById('uselessSlider'); const valueSpan = document.getElementById('uselessValue'); const niceOverlay = document.getElementById('niceOverlay');
+            function showValue() { valueSpan.textContent = `(${slider.value})`; valueSpan.style.visibility = 'visible'; }
+            function hideValue() { valueSpan.style.visibility = 'hidden'; }
+            function checkForNice() {
+                if (slider.value === "69") { uselessTimer = setTimeout(() => { if (slider.value === "69") { niceOverlay.style.display = 'flex'; if (niceTimeout) clearTimeout(niceTimeout); niceTimeout = setTimeout(() => { niceOverlay.style.display = 'none'; }, 1000); } }, 1000); }
+            }
+            slider.addEventListener('input', () => { showValue(); if (uselessTimer) { clearTimeout(uselessTimer); uselessTimer = null; } checkForNice(); });
+            slider.addEventListener('mousedown', showValue); slider.addEventListener('touchstart', showValue); slider.addEventListener('mouseup', hideValue); slider.addEventListener('mouseleave', hideValue); slider.addEventListener('touchend', hideValue);
+        });
+
+        const plotElement = document.getElementById('plot');
+        plotElement.addEventListener('wheel', (event) => {
+            event.preventDefault();
+            if (!plotElement.layout || !plotElement.layout.xaxis) return;
+            const currentX = plotElement.layout.xaxis.range, currentY = plotElement.layout.yaxis.range, zoomFactor = event.deltaY > 0 ? 1.15 : 0.85;
+            const plotWidth = plotElement.clientWidth - 60 - 30, plotHeight = plotElement.clientHeight - 50 - 50; 
+            let mouseX = Math.max(0, Math.min(1, (event.offsetX - 60) / plotWidth)), mouseY = Math.max(0, Math.min(1, 1 - ((event.offsetY - 50) / plotHeight)));
+            const isHoveringYAxis = event.offsetX < 60, isHoveringXAxis = event.offsetY > plotElement.clientHeight - 50;
+            let zoomX = true, zoomY = true;
+            if (isHoveringYAxis && !isHoveringXAxis) zoomX = false; else if (isHoveringXAxis && !isHoveringYAxis) zoomY = false;
+            const updateObj = {};
+            if (zoomY) { const centerY = currentY[0] + mouseY * (currentY[1] - currentY[0]), newHeight = (currentY[1] - currentY[0]) * zoomFactor; updateObj['yaxis.range'] = [ centerY - newHeight * mouseY, centerY + newHeight * (1 - mouseY) ]; }
+            if (zoomX) { const centerX = currentX[0] + mouseX * (currentX[1] - currentX[0]), newWidth = (currentX[1] - currentX[0]) * zoomFactor; updateObj['xaxis.range'] = [ centerX - newWidth * mouseX, centerX + newWidth * (1 - mouseX) ]; }
+            Plotly.relayout('plot', updateObj).then(() => { renderFrame(); });
+        }, { passive:false });
+
+        updatePlot();
+    </script>
+</body>
+</html>
